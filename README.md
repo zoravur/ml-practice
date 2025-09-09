@@ -12,17 +12,7 @@ All notebooks are located in the `notebooks/` directory.
 | CNN                  | CIFAR-10	                           | cifar-redux.ipynb         |
 | VAE                  | MNIST                                 | TODO                      |
 | BoW + TFIDF + LogReg | IMDB Sentiment                        | nlp-intro.ipynb           |
-
-
-# TODO 
-Use modal to:
-- Run gpt-oss 120b
-- Use it to automate web scraping tasks
-    - Should support:
-        - Save / Login / Restore / Detect Captcha
-    - Define objective, maintain cache of commands by exposing puppeteer instance inside repl
-    - Finally, it should be able to output a generic workflow as a script.
-
+| @TODO(transformers)  | @TODO(tinyshakespeare)                | @TODO(all experiments)    |
 
 ## Setup
 
