@@ -1,20 +1,16 @@
 schema_version = 1
 
-# Explicit validation pipeline for this project.
+# Project validation pipeline, mirroring .github/workflows/ci.yml.
 #
-# The interpreter is pinned to the project's own virtualenv (created per the
-# README with `python -m venv venv`) rather than relying on the harness's active
-# environment. Reason: `validate`'s environment resolution currently prefers an
-# inherited `$VIRTUAL_ENV` over a target repo's local `./venv`, which evaluates
-# this project with the harness interpreter and misses its dependencies
-# (deepcode issue #0002). Once that is fixed this file can be simplified back to
-# bare `python`/`ruff`/`pytest`.
+# Uses bare `python`/`ruff`/`pytest`: `validate` resolves them to this repo's
+# own virtualenv (./venv), which is correct now that environment resolution
+# prefers a repo-local venv over an inherited `$VIRTUAL_ENV`.
 [validation]
 steps = [
-    "venv/bin/python -m compileall src scripts tests -q",
-    "venv/bin/ruff check .",
-    "venv/bin/ruff format --check .",
-    "venv/bin/python -m pytest tests -q",
+    "python -m compileall src scripts tests -q",
+    "ruff check .",
+    "ruff format --check .",
+    "python -m pytest tests -q",
 ]
 timeouts = [30, 30, 30, 300]
 descriptions = [
