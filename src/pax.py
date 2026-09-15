@@ -153,17 +153,199 @@ class BatchNorm(Layer):
             return y, dict(rmean=rmean, rvar=rvar)
 
         return apply
-                
-# def B_3_3(init_stride, in_size, out_size, in_channels, out_channels):
-#     bn1 = BatchNorm((in_channels, in_size, in_size), feature_axes=(0,), activation=jax.nn.relu)
-#     bn2 = BatchNorm((out_channels, out_size, out_size), feature_axes=(0,), activation=jax.nn.relu)
 
-#     conv1 = Conv2D(size=3, stride=init_stride, in_channels=in_channels, out_channels = out_channels)
-#     conv2 = Conv2D(size=3, stride=1, in_channels=out_channels, out_channels=out_channels)
-#     c_skip = Conv2D(size=1, stride=init_stride, in_channels=in_channels, out_channels=out_channels)
+@dataclass(frozen=True)
+class LayerNorm(Layer):
+    shape: tuple # embedding shape
+    eps: float = 1e-5
 
-#     return [bn1, conv1, bn2, conv2, c_skip]
+    def __post_init__(self):
+        pass
 
+    def weights(self, key) -> dict:
+        gamma, beta = jnp.ones(self.shape), jnp.zeros(self.shape)
+        return dict(gamma=gamma, beta=beta)
+
+    def state(self) -> dict:
+        return {}
+
+    def func(self) -> Callable[[dict, dict, jax.Array], Tuple[jax.Array, dict]]:
+        def apply(params, state, x, *, is_training, key):
+            gamma, beta = params['gamma'], params['beta']
+
+            axes = tuple(range(x.ndim - len(self.shape), x.ndim))
+            mean = jnp.mean(x, axis=axes, keepdims=True)
+            var = jnp.var(x, axis=axes, keepdims=True)
+
+            y = gamma * ((x - mean) / jnp.sqrt(var + self.eps)) + beta
+
+            return y, {}
+
+        return apply
+
+# @dataclass(frozen=True)
+# class Embed(Layer):
+#     vocab_size: int
+#     seq_len: int
+#     d_model: int
+
+#     def weights(self, key) -> dict:
+#         WE, PE = j
+    
+@dataclass(frozen=True)
+class FFN(Layer):
+    d_model: int
+    d_ff: int
+
+    d1: Dense = field(init=False)
+    d2: Dense = field(init=False)
+    
+    def __post_init__(self):
+        object.__setattr__(self, "d1", Dense(self.d_model, self.d_ff, activation=jax.nn.gelu))
+        object.__setattr__(self, "d2", Dense(self.d_ff, self.d_model))
+    
+    def weights(self, key) -> dict:
+        keys = jax.random.split(key, 2)
+        return dict(
+            d1=self.d1.weights(keys[0]),
+            d2=self.d2.weights(keys[1])
+        )
+
+    def state(self):
+        return {}
+
+    def func(self):
+        def apply(params, state, x, *, is_training, key):
+            key, sub = jax.random.split(key)
+            x, _ = self.d1.func()(params['d1'], {}, x, is_training=is_training, key=sub)
+            x, _ = self.d2.func()(params['d2'], {}, x, is_training=is_training, key=sub)
+            return x, {}
+
+        return apply
+
+@dataclass(frozen=True)
+class Attn(Layer):
+    d_model: int
+    n_heads: int
+    max_seq_len: int
+    base: float = 10000.0
+    d_head: int = field(init=False)
+
+    def __post_init__(self):
+        object.__setattr__(self, "d_head", self.d_model // self.n_heads)
+
+    def weights(self, key) -> dict:
+        k1, k2, k3, k4 = jax.random.split(key, 4)
+        return dict(
+            Wq=jax.random.normal(k1, (self.d_model, self.n_heads * self.d_head))/jnp.sqrt(self.d_model),
+            Wk=jax.random.normal(k2, (self.d_model, self.n_heads * self.d_head))/jnp.sqrt(self.d_model),
+            Wv=jax.random.normal(k3, (self.d_model, self.n_heads * self.d_head))/jnp.sqrt(self.d_model),
+            Wo=jax.random.normal(k4, (self.n_heads * self.d_head, self.d_model))/jnp.sqrt(self.d_model)
+        )
+
+    def state(self):
+        # Precompute sin/cos for RoPE
+        half = self.d_head // 2
+        freqs = 1.0 / (self.base ** (jnp.arange(0, half) / half))
+        positions = jnp.arange(self.max_seq_len)
+        angles = positions[:, None] * freqs[None, :]  # (seq, half)
+        return dict(
+            sin=jnp.sin(angles)[None, None, :, :],  # (1,1,seq,half)
+            cos=jnp.cos(angles)[None, None, :, :]
+        )
+
+    def func(self):
+        def apply(params, state, x, *, is_training, key):
+            B, L, _ = x.shape
+
+            Q = x @ params['Wq']
+            K = x @ params['Wk']
+            V = x @ params['Wv']
+
+            # Reshape to (B, heads, seq, d_head)
+            def split_heads(mat):
+                return mat.reshape(B, L, self.n_heads, self.d_head).transpose(0, 2, 1, 3)
+
+            Q, K, V = map(split_heads, (Q, K, V))
+
+            # === Apply RoPE to Q/K ===
+            sin, cos = state['sin'][..., :L, :], state['cos'][..., :L, :]
+            def rope(x):
+                x_even, x_odd = x[..., ::2], x[..., 1::2]
+                return jnp.stack(
+                    [x_even * cos - x_odd * sin, x_even * sin + x_odd * cos],
+                    axis=-1
+                ).reshape(x.shape)
+            Q, K = rope(Q), rope(K)
+
+            # Scaled dot-product attention w/ causal mask
+            scores = (Q @ jnp.swapaxes(K, -1, -2)) / jnp.sqrt(self.d_head)
+            mask = jnp.tril(jnp.ones((L, L), dtype=bool))
+            scores = jnp.where(mask, scores, -jnp.inf)
+            attn = jax.nn.softmax(scores, axis=-1) @ V
+
+            # Merge heads back
+            attn = attn.transpose(0, 2, 1, 3).reshape(B, L, -1)
+            out = attn @ params['Wo']
+            return out, state
+
+        return apply
+
+
+@dataclass(frozen=True)
+class TransformerBlock(Layer):
+    d_model: int
+    n_heads: int
+    d_ff: int
+    max_seq_len: int
+
+    ffn: FFN = field(init=False)
+    attn: Attn = field(init=False)
+    ln1: LayerNorm = field(init=False)
+    ln2: LayerNorm = field(init=False)
+
+    def __post_init__(self):
+        object.__setattr__(self, "ffn", FFN(self.d_model, self.d_ff))
+        object.__setattr__(self, "attn", Attn(self.d_model, self.n_heads, self.max_seq_len))
+        object.__setattr__(self, "ln1", LayerNorm((self.d_model,)))
+        object.__setattr__(self, "ln2", LayerNorm((self.d_model,)))
+
+    def weights(self, key):
+        keys = jax.random.split(key, 4)
+        return dict(
+            ffn=self.ffn.weights(keys[0]),
+            attn=self.attn.weights(keys[1]),
+            ln1=self.ln1.weights(keys[2]),
+            ln2=self.ln2.weights(keys[3])
+        )
+
+    def state(self):
+        return dict(
+            attn=self.attn.state(),
+        )
+
+    def func(self):
+        def apply(params, state, x, *, is_training, key):
+            
+            key, sub = jax.random.split(key)
+            y, state['ln1'] = self.ln1.func()(params['ln1'], {}, x, is_training = is_training, key=sub)
+            
+            key, sub = jax.random.split(key)
+            y, state['attn'] = self.attn.func()(params['attn'], state['attn'], y, is_training = is_training, key=sub)
+            x = x + y
+
+            key, sub = jax.random.split(key)
+            y, state['ln2'] = self.ln2.func()(params['ln2'], {}, x, is_training = is_training, key=sub)
+
+            key, sub = jax.random.split(key)
+            y, state['ffn'] = self.ffn.func()(params['ffn'], {}, y, is_training = is_training, key=sub)
+            x  = x + y
+
+            return x, state
+            
+        return apply
+
+        
 @dataclass(frozen=True)
 class B33(Layer):
     init_stride: int

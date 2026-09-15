@@ -12,6 +12,7 @@ All notebooks are located in the `notebooks/` directory.
 | CNN                  | CIFAR-10	                           | cifar-redux.ipynb         |
 | VAE                  | MNIST                                 | TODO                      |
 | BoW + TFIDF + LogReg | IMDB Sentiment                        | nlp-intro.ipynb           |
+| @TODO(transformers)  | @TODO(tinyshakespeare)                | @TODO(all experiments)    |
 
 ## Setup
 

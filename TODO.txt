@@ -1,0 +1,15 @@
+Housekeeping
+[] pax
+    [] optimizer api clunky
+    [] adam optimizer extract
+    [] write sgd+momentum
+[] Run old notebooks from top to bottom to recognize reorganization errors
+[] General QOL
+    [] Model loading / storing
+
+Learning roadmap
+[] BoW + TFIDF + LogReg
+[] VAE
+    - MNIST
+    - MLP encoder / decoder
+    - Upgrade to conv + deconv
