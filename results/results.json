@@ -1,0 +1,19 @@
+{
+  "params": 2140960,
+  "vocab_size": 65,
+  "steps": 1200,
+  "batch_size": 8,
+  "max_seq_len": 256,
+  "learning_rate": 0.001,
+  "warmup_steps": 100,
+  "weight_decay": 0.0001,
+  "seed": 0,
+  "elapsed_seconds": 140.83,
+  "steps_per_second": 8.52,
+  "tokens_per_second": 17450.5,
+  "loss_initial": 4.7148,
+  "loss_final": 1.8528,
+  "loss_best": 1.4738,
+  "tok_per_s_cache": 20.660465863761868,
+  "tok_per_s_no_cache": 1.083277918067674
+}

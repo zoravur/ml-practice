@@ -1,11 +1,17 @@
+# Core dependencies: the classic ML notebooks plus the character transformer.
+#
+# For the mechanistic-interpretability notebooks (torch / transformer_lens /
+# circuitsvis) install requirements-mech-interp.txt instead; for running the
+# test suite install requirements-dev.txt.
 jax[cpu]>=0.4.0
 jaxlib>=0.4.0
+optax>=0.1.7
+flax>=0.7.0
+numpy>=1.24.0
 pandas>=1.5.0
 matplotlib>=3.5.0
-numpy>=1.21.0
-modal>=0.50.0
-jupyter>=1.0.0
-notebook>=6.4.0
 scikit-learn>=1.1.0
 pyarrow
 fastparquet
+jupyter>=1.0.0
+notebook>=6.4.0

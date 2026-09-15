@@ -1,0 +1,10 @@
+# Optional dependencies for the mechanistic-interpretability notebooks
+# (notebooks/mech-interp/*.ipynb).  Install with:
+#     pip install -r requirements-mech-interp.txt
+-r requirements.txt
+torch>=2.0.0
+transformer_lens>=2.0.0
+einops>=0.6.0
+eindex>=0.2.0
+jaxtyping>=0.2.0
+circuitsvis>=1.2.0

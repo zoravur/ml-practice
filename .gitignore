@@ -194,3 +194,22 @@ mlruns/
 # Temporary files
 *.tmp
 *.temp
+# ---------------------------------------------------------------------------
+# Datasets (fetch with `python scripts/download_data.py`; never committed)
+# ---------------------------------------------------------------------------
+data/cifar-10/
+data/mnist/
+data/imdb/
+data/tinyshakespeare/
+data/**/*.npz
+
+# Trained model checkpoints
+checkpoints/
+models/
+
+# Local tooling artifacts
+memories.db
+
+# Benchmark outputs (keep loss_curve.png + results.json; regenerate the rest)
+results/*.ckpt
+results/run.log

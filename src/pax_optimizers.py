@@ -1,11 +1,11 @@
 # Pax -- JAX without the violence
 # A simple, flax-like framework for working with JAX
 
-from abc import ABC, abstractmethod
-from dataclasses import dataclass, field
+from dataclasses import dataclass
+
 import jax
 import jax.numpy as jnp
-from typing import Callable, Optional, Tuple
+
 
 @dataclass(frozen=True)
 class Adam:
@@ -22,8 +22,8 @@ class Adam:
 
     def update(self, grads, state, lr, params=None):
         t = state["t"] + 1
-        m = jax.tree.map(lambda m, g: self.b1*m + (1-self.b1)*g, state["m"], grads)
-        v = jax.tree.map(lambda v, g: self.b2*v + (1-self.b2)*(g*g), state["v"], grads)
+        m = jax.tree.map(lambda m, g: self.b1 * m + (1 - self.b1) * g, state["m"], grads)
+        v = jax.tree.map(lambda v, g: self.b2 * v + (1 - self.b2) * (g * g), state["v"], grads)
         m_hat = jax.tree.map(lambda m: m / (1 - self.b1**t), m)
         v_hat = jax.tree.map(lambda v: v / (1 - self.b2**t), v)
         updates = jax.tree.map(lambda m, v: -lr * m / (jnp.sqrt(v) + self.eps), m_hat, v_hat)
@@ -31,6 +31,3 @@ class Adam:
 
     def apply_updates(self, params, updates):
         return jax.tree.map(lambda p, u: p + u, params, updates)
-
-
-

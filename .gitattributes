@@ -1,0 +1,9 @@
+# Normalise line endings in text files.
+* text=auto eol=lf
+
+# Notebooks are JSON; keep them as-is (GitHub renders them). If a large binary
+# ever needs to be retained, track it with Git-LFS instead of committing it raw.
+*.ipynb text eol=lf
+*.png binary
+*.parquet binary
+*.npz binary
